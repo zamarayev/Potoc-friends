@@ -626,17 +626,53 @@ function speakStep(){
   speechSynthesis.speak(it.u);
 }
 if(!hasTTS){$('vhint').textContent='Озвучка недоступна в этом окне. Откройте страницу в обычном браузере (Safari или Chrome).';$('voice').disabled=true;$('vname').disabled=true}
+function langLabel(code){
+  try{
+    const base=code.split('-')[0].toLowerCase();
+    const dn=new Intl.DisplayNames(['ru'],{type:'language'});
+    const name=dn.of(base);
+    return name?name.charAt(0).toUpperCase()+name.slice(1):code;
+  }catch(e){return code}
+}
 function fillVoices(){
   if(!hasTTS)return;
-  const all=speechSynthesis.getVoices();let vs=all.filter(v=>/^ru/i.test(v.lang));
-  const ru=vs.length>0;if(!ru)vs=all;
-  vs=[...vs].sort((x,y)=>vq(y)-vq(x));
+  const all=speechSynthesis.getVoices();
+  const ru=all.some(v=>/^ru/i.test(v.lang));
+  const vs=[...all].sort((x,y)=>{
+    const xRu=/^ru/i.test(x.lang)?1:0,yRu=/^ru/i.test(y.lang)?1:0;
+    if(xRu!==yRu)return yRu-xRu;
+    const lc=x.lang.localeCompare(y.lang,'ru');
+    if(lc!==0)return lc;
+    return vq(y)-vq(x);
+  });
   const sel=$('vname');sel.textContent='';
-  vs.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=(vq(v)>=2?'★ ':'')+v.name+' ('+v.lang+')';sel.appendChild(o)});
-  if(vs.length){if(!vs.some(v=>v.name===S.vname))S.vname=vs[0].name;sel.value=S.vname}
-  $('vhint').textContent=!all.length?'':!ru?'Русских голосов не найдено, показаны все доступные.':vs.some(v=>vq(v)>=2)?'Голоса со ★ звучат естественнее остальных.':'Нужен голос получше: скачайте «Расширенный» или Premium в настройках телефона (раздел «Речь» или «Синтез речи»).';
+  const byLang=new Map();
+  vs.forEach(v=>{
+    const key=v.lang||'other';
+    if(!byLang.has(key))byLang.set(key,[]);
+    byLang.get(key).push(v);
+  });
+  byLang.forEach((list,lang)=>{
+    const og=document.createElement('optgroup');
+    og.label=langLabel(lang)+' ('+lang+')';
+    list.sort((a,b)=>vq(b)-vq(a)).forEach(v=>{
+      const o=document.createElement('option');
+      o.value=v.name;
+      o.textContent=(vq(v)>=2?'★ ':'')+v.name+' ['+v.lang+']';
+      og.appendChild(o);
+    });
+    sel.appendChild(og);
+  });
+  if(vs.length){
+    if(!vs.some(v=>v.name===S.vname)){
+      const defRu=vs.find(v=>/^ru/i.test(v.lang));
+      S.vname=(defRu||vs[0]).name;
+    }
+    sel.value=S.vname;
+  }
+  $('vhint').textContent=!all.length?'Голоса загружаются или недоступны в браузере.':!ru?'Русских голосов не найдено, показаны все доступные языки.':'Русские голоса выбраны по умолчанию. Ниже в списке доступны все остальные языки устройства. Голоса со ★ звучат естественнее.';
 }
-if(hasTTS){fillVoices();speechSynthesis.onvoiceschanged=fillVoices}
+if(hasTTS){fillVoices();speechSynthesis.onvoiceschanged=fillVoices;setTimeout(fillVoices,400);setTimeout(fillVoices,1500)}
 function vq(v){const n=v.name+' '+(v.voiceURI||'');let q=0;if(/natural|neural|нейро|premium|премиум|enhanced|расширен|улучш/i.test(n))q+=3;if(/google|microsoft|online/i.test(n))q+=1;if(!v.localService)q+=1;return q}
 $('vfloat').checked=S.vfloat;$('vfloat').onchange=e=>{S.vfloat=e.target.checked;save();voiceRefresh()};
 $('pitch').value=S.pitch;$('pv').textContent=S.pitch.toFixed(2);
