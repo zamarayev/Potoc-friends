@@ -1,4 +1,4 @@
-const CACHE_NAME = 'potok-pwa-v3';
+const CACHE_NAME = 'potok-pwa-v7';
 const CORE_ASSETS = [
   './',
   './index.html',
