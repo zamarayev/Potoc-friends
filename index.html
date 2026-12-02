@@ -229,6 +229,12 @@ button:disabled{opacity:.4}
 [data-style=orb] .wr{margin:0 0 6px}
 [data-style=orb] .tr button:not(.main){width:52px;height:52px}
 [data-style=orb] .tr .main{height:60px}
+
+.tr button svg{display:block;width:26px;height:26px;margin:0 auto;pointer-events:none}
+.tr button.main{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.tr button.main svg{width:20px;height:20px;margin:0}
+#vbtn .waves{transition:opacity .2s}
+#vbtn:not(.on) .waves{opacity:.4}
 </style>
 </head>
 <body>
@@ -285,7 +291,7 @@ button:disabled{opacity:.4}
 <textarea id="txt" placeholder="Вставь сюда текст…" aria-label="Текст для чтения"></textarea>
 <button id="load" class="main" style="width:100%">Загрузить текст</button>
 <p class="hint" id="msg">Форматы: EPUB, FB2, FB2.ZIP, DOCX, PDF (с текстовым слоем), TXT, HTML</p>
-<p class="hint">Пробел: старт/пауза. Стрелки ←/→: перемотка. Удерживайте ⏪ / ⏩ для быстрой перемотки. Ползунки: тяните за бегунок или задержите палец на дорожке.</p>
+<p class="hint">Пробел: старт/пауза. Стрелки ←/→: перемотка. Удерживайте кнопки перемотки для быстрой перемотки. Ползунки: тяните за бегунок или задержите палец на дорожке.</p>
 </details>
 <input type="file" id="fi" accept=".txt,.epub,.fb2,.zip,.html,.htm,.docx,.pdf" hidden>
 <div class="dock">
@@ -391,8 +397,8 @@ async function wake(on){
   }catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&playing)wake(true)});
-function play(){if(!words.length)return;if(i>=words.length)i=0;playing=true;$('play').textContent='⏸ Пауза';wake(true);bgStart();pkPlay();if(S.voice&&hasTTS){vw=vt=0;speakStep()}else if(S.mode==='scroll'){showTape();lt=performance.now();raf=requestAnimationFrame(tloop)}else step()}
-function stop(){playing=false;clearTimeout(tm);wake(false);bgStop();spk++;try{speechSynthesis.cancel()}catch(e){}cancelAnimationFrame(raf);savePosSoon();$('play').textContent='▶ Читать';upd();pkStopped()}
+function play(){if(!words.length)return;if(i>=words.length)i=0;playing=true;$('play').innerHTML=IC.pause+'<span>Пауза</span>';wake(true);bgStart();pkPlay();if(S.voice&&hasTTS){vw=vt=0;speakStep()}else if(S.mode==='scroll'){showTape();lt=performance.now();raf=requestAnimationFrame(tloop)}else step()}
+function stop(){playing=false;clearTimeout(tm);wake(false);bgStop();spk++;try{speechSynthesis.cancel()}catch(e){}cancelAnimationFrame(raf);savePosSoon();$('play').innerHTML=IC.play+'<span>Читать</span>';upd();pkStopped()}
 function toggle(){playing?stop():play()}
 function jump(d){const was=playing;stop();i=Math.max(0,Math.min(words.length-1,i+d));show();if(was)play()}
 
@@ -1178,6 +1184,14 @@ function bgActions(){
 $('bgvoice').checked=S.bgvoice;$('locktitle').checked=S.lockTitle;
 $('bgvoice').onchange=e=>{S.bgvoice=e.target.checked;save();if(playing){if(S.bgvoice)bgStart();else bgStop()}};
 $('locktitle').onchange=e=>{S.lockTitle=e.target.checked;save();bgMeta()};
+const IC={
+ back:'<svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.55 9.22A9.5 9.5 0 1 0 21.03 8.94"/><path d="M17.13 6.51L23.5 6.12L19.58 12.4Z" fill="currentColor" stroke-width="1.6"/><text x="16" y="20.6" text-anchor="middle" font-size="9.5" font-weight="800" fill="currentColor" stroke="none" font-family="system-ui,sans-serif">10</text></svg>',
+ fwd:'<svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(32,0) scale(-1,1)"><path d="M10.55 9.22A9.5 9.5 0 1 0 21.03 8.94"/><path d="M17.13 6.51L23.5 6.12L19.58 12.4Z" fill="currentColor" stroke-width="1.6"/></g><text x="16" y="20.6" text-anchor="middle" font-size="9.5" font-weight="800" fill="currentColor" stroke="none" font-family="system-ui,sans-serif">10</text></svg>',
+ spk:'<svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5h4.2L15 8v16l-5.8-4.5H5z"/><g class="waves"><path d="M19.5 12.2a5.2 5.2 0 0 1 0 7.6"/><path d="M22.8 9a9.8 9.8 0 0 1 0 14"/></g></svg>',
+ play:'<svg viewBox="0 0 32 32" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M10 7.5v17a1.2 1.2 0 0 0 1.8 1l14-8.5a1.2 1.2 0 0 0 0-2L11.8 6.5a1.2 1.2 0 0 0-1.8 1z"/></svg>',
+ pause:'<svg viewBox="0 0 32 32" width="20" height="20" fill="currentColor" aria-hidden="true"><rect x="9" y="7" width="5" height="18" rx="1.8"/><rect x="18" y="7" width="5" height="18" rx="1.8"/></svg>'
+};
+$('back').innerHTML=IC.back;$('fwd').innerHTML=IC.fwd;$('vbtn').innerHTML=IC.spk;$('play').innerHTML=IC.play+'<span>Читать</span>';
 bgActions();
 function asegs(){document.querySelectorAll('#aseg button').forEach(b=>b.classList.toggle('on',b.dataset.a===S.align))}
 document.querySelectorAll('#aseg button').forEach(b=>b.onclick=()=>{S.align=b.dataset.a;save();asegs();show()});
