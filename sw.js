@@ -1,58 +1,72 @@
-const CACHE_NAME = 'potok-pwa-v9';
-const CORE_ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './icon-192.png',
-  './icon-512.png',
-  'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'
-];
+// Service worker «Потік». Кешує лише власні файли та дозволені CDN. Не чіпає чужі кеші на цьому ж домені.
+const CACHE = 'potok-pwa-v10';
+const RUNTIME = 'potok-pwa-rt-v1';
+const OWN_PREFIXES = ['potok-pwa-'];
+const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'];
+const ALLOWED_HOSTS = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => Promise.allSettled(CORE_ASSETS.map(u => cache.add(u))))
-  );
-  self.skipWaiting();
+  // Кожен файл кешується окремо: відсутність одного не ламає встановлення.
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await Promise.allSettled(SHELL.map(url => cache.add(url)));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    // Видаляємо лише СТАРІ кеші цього застосунку (за префіксом); кеші іншого застосунку на цьому домені не чіпаємо.
+    await Promise.all(keys
+      .filter(k => OWN_PREFIXES.some(p => k.startsWith(p)) && k !== CACHE && k !== RUNTIME)
+      .map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
 
-  if (event.request.mode === 'navigate' || url.origin === location.origin) {
-    event.respondWith(
-      fetch(event.request)
-        .then(res => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then(c => c.put(event.request, copy));
-          return res;
-        })
-        .catch(() => caches.match(event.request).then(r => r || caches.match('./index.html')))
-    );
+  // Власні файли: спочатку мережа; у кеш потрапляють лише успішні відповіді.
+  if (url.origin === self.location.origin) {
+    event.respondWith((async () => {
+      try {
+        const fresh = await fetch(req);
+        if (fresh && fresh.ok && fresh.type === 'basic') {
+          const cache = await caches.open(CACHE);
+          cache.put(req, fresh.clone());
+        }
+        return fresh;
+      } catch (_) {
+        const cache = await caches.open(CACHE);
+        const cached = await cache.match(req);
+        if (cached) return cached;
+        if (req.mode === 'navigate') {
+          const page = await cache.match('./index.html');
+          if (page) return page;
+        }
+        return Response.error();
+      }
+    })());
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then(cached => {
-      const net = fetch(event.request)
-        .then(res => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then(c => c.put(event.request, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || net;
-    })
-  );
+  // Зовнішні ресурси лише з дозволених CDN: кеш після першого успішного завантаження.
+  if (ALLOWED_HOSTS.includes(url.hostname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(RUNTIME);
+      const cached = await cache.match(req);
+      if (cached) return cached;
+      try {
+        const response = await fetch(req);
+        if (response && (response.ok || response.type === 'opaque')) cache.put(req, response.clone());
+        return response;
+      } catch (_) {
+        return Response.error();
+      }
+    })());
+  }
 });
